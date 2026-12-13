@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="rta" content="RTA-5042-1996-1400-1577-RTA">
+<title>Feed</title>
+<style>
+:root{--bg:#fafafa;--card:#fff;--fg:#262626;--mut:#737373;--line:#dbdbdb;--blue:#0095f6;--red:#ed4956}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#000;--fg:#f5f5f5;--mut:#a8a8a8;--line:#262626}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+svg{display:block}
+.top{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top-in{max-width:935px;margin:auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px}
+.logo{font:italic 700 26px/1 "Snell Roundhand","Segoe Script","Brush Script MT",cursive;letter-spacing:.5px}
+.search{background:var(--line);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 12px;height:36px;flex:0 1 268px;color:var(--mut)}
+.search input{border:0;background:none;color:var(--fg);font:inherit;width:100%;outline:0}
+.wrap{max-width:470px;margin:0 auto;padding:16px 0 90px}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:8px 12px 14px;scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.story{flex:0 0 auto;width:66px;text-align:center}
+.ring{width:66px;height:66px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)}
+.ring img,.ring span{width:100%;height:100%;border-radius:50%;border:2px solid var(--bg);object-fit:cover;display:block;background:var(--line)}
+.story small{display:block;margin-top:4px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post{background:var(--card);border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:6px}
+@media(min-width:520px){.post{border:1px solid var(--line);border-radius:8px;margin-bottom:20px}}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.av{width:32px;height:32px;border-radius:50%;padding:2px;background:linear-gradient(45deg,#feda75,#d62976,#4f5bd5);flex:0 0 auto}
+.av img{width:100%;height:100%;border-radius:50%;border:2px solid var(--card);object-fit:cover;background:var(--line);display:block}
+.ph b{font-weight:600}
+.ph .sp{flex:1;min-width:0}
+.ph .sp b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.media{position:relative;aspect-ratio:1/1;background:#000;overflow:hidden;cursor:pointer}
+.media img.m{width:100%;height:100%;object-fit:cover;display:block}
+.media .player{width:100%;height:100%;border:0;display:block;background:#000}
+.play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.play i{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.heart-pop{position:absolute;left:50%;top:50%;width:90px;margin:-45px 0 0 -45px;fill:#fff;opacity:0;transform:scale(.4);pointer-events:none}
+.heart-pop.go{animation:pop .7s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.1)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.heart-pop.go{animation:none;opacity:1}}
+.acts{display:flex;align-items:center;gap:14px;padding:10px 12px 4px}
+.acts .r{margin-left:auto}
+.acts button:active{opacity:.5}
+.like.on svg{fill:var(--red);stroke:var(--red)}
+.save.on svg{fill:var(--fg)}
+.meta{padding:0 12px}
+.meta p{margin:2px 0}
+.meta .t{color:var(--mut);font-size:12px;margin-top:4px}
+.msg{text-align:center;color:var(--mut);padding:40px 16px}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;height:calc(50px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:10}
+.tabs button{padding:10px 20px}
+dialog{border:0;padding:0;background:#000;width:min(420px,100vw);height:min(760px,100dvh);max-height:100dvh;border-radius:12px;overflow:hidden;color:#fff}
+dialog::backdrop{background:rgba(0,0,0,.85)}
+dialog .bar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(#000a,transparent);z-index:2}
+dialog .bar b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog .player{width:100%;height:100%;border:0;display:block}
+#gate{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+#gate .box{max-width:360px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:32px 28px}
+#gate h1{font-size:20px;margin:0 0 8px}
+#gate p{color:var(--mut);margin:0 0 20px}
+.btn{background:var(--blue);color:#fff;border-radius:8px;padding:8px 16px;font-weight:600;width:100%;margin-bottom:8px}
+.btn.alt{background:none;color:var(--fg);border:1px solid var(--line)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="gate"><div class="box">
+  <h1>Adults only (18+)</h1>
+  <p>This feed contains adult video content. Confirm you are at least 18, or the legal age in your region.</p>
+  <button class="btn" id="yes">I am 18 or older</button>
+  <button class="btn alt" id="no">Leave</button>
+</div></div>
+
+<header class="top"><div class="top-in">
+  <span class="logo">Feed</span>
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" placeholder="Search" aria-label="Search">
+  </label>
+</div></header>
+
+<main class="wrap">
+  <div id="stories" class="stories"></div>
+  <div id="status" class="msg">Loading…</div>
+  <div id="feed"></div>
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <button id="home" aria-label="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 2 10.5V22h7v-7h6v7h7V10.5z"/></svg></button>
+  <button id="refresh" aria-label="Refresh"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></button>
+</nav>
+
+<dialog id="dlg">
+  <div class="bar"><b id="dt"></b><button id="close" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div id="dp" style="width:100%;height:100%"></div>
+</dialog>
+
+<template id="heartSvg"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-8-5.3-8-11.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8 3.8C20 15.7 12 21 12 21z"/></svg></template>
+
+<script>
+const $ = s => document.querySelector(s);
+const ICON = {
+  heart:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-8-5.3-8-11.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8 3.8C20 15.7 12 21 12 21z" transform="translate(0 -2)"/></svg>',
+  comment:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 20.5l1.6-5A8.5 8.5 0 1 1 21 11.5z"/></svg>',
+  share:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M22 3 9.2 10.5M22 3l-7 18-5.8-10.5L22 3zM9.2 10.5 2 8.5 22 3"/></svg>',
+  save:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-5-6 5z"/></svg>',
+  play:'<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'
+};
+
+let items = [];
+try { if (localStorage.getItem("age_ok") === "1") $("#gate").classList.add("hidden"); } catch(e){}
+$("#yes").onclick = () => { try{localStorage.setItem("age_ok","1")}catch(e){}; $("#gate").classList.add("hidden"); };
+$("#no").onclick = () => { location.href = "https://www.google.com"; };
+
+const pick = (o, keys) => { for (const k of keys) if (o && o[k]) return o[k]; };
+function normalise(raw) {
+  let list = Array.isArray(raw) ? raw : pick(raw, ["results","data","videos","items","movies"]) || [];
+  if (!Array.isArray(list)) list = Object.values(list);
+  return list.map((o, i) => {
+    const title = pick(o, ["title","name","original_title"]) || "Untitled";
+    return {
+      id: pick(o, ["id","_id","slug"]) || i, title,
+      thumb: pick(o, ["thumbnail","thumb","poster","poster_path","image","cover","preview"]) || "",
+      src: pick(o, ["url","video","video_url","stream","stream_url","embed","embed_url","link","src","file"]) || "",
+      user: (pick(o, ["channel","studio","author","uploader","user"]) || title).toString().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,20) || "user",
+      likes: 100 + ((i * 7919) % 9000), liked:false, saved:false
+    };
+  });
+}
+
+function makePlayer(src, cls) {
+  let el;
+  const native = /\.(mp4|webm|ogg)(\?|$)/i.test(src) || (/\.m3u8(\?|$)/i.test(src) && document.createElement("video").canPlayType("application/vnd.apple.mpegurl"));
+  if (native) { el = document.createElement("video"); el.controls = true; el.autoplay = true; el.playsInline = true; el.src = src; }
+  else { el = document.createElement("iframe"); el.src = src; el.allow = "autoplay; fullscreen"; el.allowFullscreen = true; el.referrerPolicy = "no-referrer"; }
+  el.className = "player"; return el;
+}
+
+function img(src, cls) {
+  const i = document.createElement("img"); if (cls) i.className = cls;
+  i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; if (src) i.src = src; return i;
+}
+
+function renderStories(list) {
+  const s = $("#stories"); s.innerHTML = "";
+  list.slice(0, 12).forEach(v => {
+    const b = document.createElement("button"); b.className = "story";
+    const r = document.createElement("div"); r.className = "ring";
+    r.append(v.thumb ? img(v.thumb) : document.createElement("span"));
+    const n = document.createElement("small"); n.textContent = v.user;
+    b.append(r, n); b.onclick = () => openStory(v); s.append(b);
+  });
+}
+
+function openStory(v) {
+  if (!v.src) return;
+  $("#dt").textContent = v.title;
+  const p = $("#dp"); p.innerHTML = ""; p.append(makePlayer(v.src));
+  $("#dlg").showModal();
+}
+$("#close").onclick = () => $("#dlg").close();
+$("#dlg").addEventListener("close", () => $("#dp").innerHTML = "");
+
+function renderFeed() {
+  const f = $("#q").value.trim().toLowerCase();
+  const list = items.filter(v => v.title.toLowerCase().includes(f));
+  $("#status").textContent = list.length ? "" : "No posts found.";
+  const feed = $("#feed"); feed.innerHTML = "";
+  list.forEach(v => feed.append(post(v)));
+}
+
+function post(v) {
+  const el = document.createElement("article"); el.className = "post";
+  const head = document.createElement("div"); head.className = "ph";
+  const av = document.createElement("div"); av.className = "av"; av.append(img(v.thumb));
+  const sp = document.createElement("div"); sp.className = "sp";
+  const u = document.createElement("b"); u.textContent = v.user; sp.append(u);
+  head.append(av, sp);
+
+  const media = document.createElement("div"); media.className = "media";
+  media.append(img(v.thumb, "m"));
+  const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = "<i>" + ICON.play + "</i>"; media.append(pl);
+  const hp = document.createElementNS("http://www.w3.org/2000/svg","svg"); hp.setAttribute("viewBox","0 0 24 24"); hp.setAttribute("class","heart-pop");
+  hp.innerHTML = '<path d="M12 21s-8-5.3-8-11.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8 3.8C20 15.7 12 21 12 21z" transform="translate(0 -2)"/>';
+  media.append(hp);
+
+  const acts = document.createElement("div"); acts.className = "acts";
+  const like = document.createElement("button"); like.className = "like"; like.setAttribute("aria-label","Like"); like.innerHTML = ICON.heart;
+  const com = document.createElement("button"); com.setAttribute("aria-label","Comment"); com.innerHTML = ICON.comment;
+  const sh = document.createElement("button"); sh.setAttribute("aria-label","Share"); sh.innerHTML = ICON.share;
+  const sv = document.createElement("button"); sv.className = "save r"; sv.setAttribute("aria-label","Save"); sv.innerHTML = ICON.save;
+  acts.append(like, com, sh, sv);
+
+  const meta = document.createElement("div"); meta.className = "meta";
+  const lk = document.createElement("p"); lk.style.fontWeight = "600";
+  const cap = document.createElement("p"); const cb = document.createElement("b"); cb.textContent = v.user + " "; cap.append(cb, document.createTextNode(v.title));
+  const tm = document.createElement("p"); tm.className = "t"; tm.textContent = "Just now";
+  meta.append(lk, cap, tm);
+
+  const setLike = on => { v.liked = on; like.classList.toggle("on", on); lk.textContent = (v.likes + (on?1:0)).toLocaleString() + " likes"; };
+  setLike(v.liked);
+  like.onclick = () => setLike(!v.liked);
+  sv.onclick = () => { v.saved = !v.saved; sv.classList.toggle("on", v.saved); };
+  sh.onclick = async () => { try { if (navigator.share && v.src) await navigator.share({ title: v.title, url: v.src }); } catch(e){} };
+
+  // single tap = play inline, double tap = like
+  let timer = null;
+  media.onclick = () => {
+    if (timer) { clearTimeout(timer); timer = null; setLike(true); hp.classList.remove("go"); void hp.getBoundingClientRect(); hp.classList.add("go"); return; }
+    timer = setTimeout(() => {
+      timer = null;
+      if (!v.src) return;
+      media.innerHTML = ""; media.style.cursor = "default"; media.onclick = null;
+      media.append(makePlayer(v.src));
+    }, 260);
+  };
+
+  el.append(head, media, acts, meta);
+  return el;
+}
+
+async function load() {
+  $("#status").textContent = "Loading…";
+  try {
+    const r = await fetch("/api/videos");
+    if (!r.ok) throw new Error("API returned " + r.status);
+    items = normalise(await r.json());
+    renderStories(items); renderFeed();
+  } catch (e) { $("#status").textContent = "Couldn't load posts: " + e.message; }
+}
+$("#q").addEventListener("input", renderFeed);
+$("#refresh").onclick = load;
+$("#home").onclick = () => scrollTo({top:0,behavior:"smooth"});
+load();
+</script>
+</body>
+</html>
