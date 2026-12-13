@@ -118,6 +118,8 @@ dialog .bar button{width:34px;height:34px;border-radius:50%;background:var(--car
 .wa .x{position:absolute;top:2px;right:6px;color:#c9f3dc;font-size:18px;line-height:1;padding:4px 6px;opacity:.8}
 @media(max-width:480px){.wa{flex-wrap:wrap}.wa .join{width:100%;text-align:center}}
 .wafab{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:15;width:54px;height:54px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.vp .row button[hidden]{display:none}
+.vp .qual{font-size:12px!important;white-space:nowrap;padding:0 8px}
 </style>
 </head>
 <body>
@@ -197,12 +199,161 @@ const PI = {
   fs: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
 };
 
+// ---------- adaptive quality ----------
+function loadHls() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  return new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js";
+    sc.onload = () => res(window.Hls); sc.onerror = rej; document.head.append(sc);
+  });
+}
+
+// Reads only the first bytes to see whether a URL is an HLS playlist (never downloads a whole video).
+async function probeHls(src) {
+  try {
+    const r = await fetch(src, { headers: { Range: "bytes=0-255" } });
+    if (!r.body) return false;
+    const rd = r.body.getReader(); const { value } = await rd.read(); rd.cancel();
+    return new TextDecoder().decode((value || new Uint8Array()).slice(0, 256)).trimStart().startsWith("#EXTM3U");
+  } catch (e) { return false; }
+}
+
+// HLS: hls.js measures bandwidth continuously and switches quality by itself ("Auto"); the button lets the viewer lock a quality.
+async function hlsStart(src, vid, box, btn, onFail) {
+  box.dataset.hlsTried = "1";
+  if (vid.canPlayType("application/vnd.apple.mpegurl")) { vid.src = src; return; }   // Safari/iOS handle HLS natively
+  try {
+    const Hls = await loadHls();
+    if (!Hls || !Hls.isSupported()) return onFail();
+    const h = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 40, startLevel: -1 });
+    box._cleanups.push(() => h.destroy());
+    let mode = -1, retries = 0;
+    const label = () => {
+      const cur = h.levels[h.currentLevel];
+      btn.textContent = mode === -1 ? "Auto" + (cur && cur.height ? " " + cur.height + "p" : "") : h.levels[mode].height + "p";
+    };
+    h.on(Hls.Events.MANIFEST_PARSED, () => {
+      const L = h.levels.map((l, i) => ({ i, h: l.height || 0 })).filter(x => x.h).sort((a, b) => b.h - a.h);
+      if (L.length < 2) return;
+      btn.hidden = false; label();
+      btn.onclick = () => { const order = [-1, ...L.map(x => x.i)]; mode = order[(order.indexOf(mode) + 1) % order.length]; h.currentLevel = mode; label(); };
+    });
+    h.on(Hls.Events.LEVEL_SWITCHED, label);
+    h.on(Hls.Events.ERROR, (e, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR && d.details !== "manifestLoadError" && retries++ < 3) h.startLoad();
+      else if (d.type === Hls.ErrorTypes.MEDIA_ERROR && retries++ < 3) h.recoverMediaError();
+      else { h.destroy(); onFail(); }
+    });
+    h.loadSource(src); h.attachMedia(vid);
+  } catch (e) { onFail(); }
+}
+
+// Looks through the video's detail JSON for several quality versions (e.g. 1080p / 720p / 480p).
+function findLadder(raw) {
+  const out = [];
+  const hOf = x => { const m = String(x == null ? "" : x).match(/(\d{3,4})\s*p?/i); return m ? +m[1] : 0; };
+  const isUrl = u => typeof u === "string" && /^(https?:)?\/\/|^\//.test(u);
+  const walk = (n, d) => {
+    if (d > 5 || !n) return;
+    if (Array.isArray(n)) return n.forEach(x => walk(x, d + 1));
+    if (typeof n !== "object") return;
+    const u = ["url", "src", "file", "link", "stream", "stream_url", "video_url"].map(k => n[k]).find(isUrl);
+    const h = hOf(n.quality || n.label || n.resolution || n.res || n.height || n.name);
+    if (u && h) out.push({ h, url: u });
+    for (const [k, v] of Object.entries(n)) {
+      if (isUrl(v) && /^\d{3,4}p?$/i.test(k)) out.push({ h: hOf(k), url: v });
+      else walk(v, d + 1);
+    }
+  };
+  walk(raw, 0);
+  const m = new Map();
+  out.forEach(o => { if (o.h >= 144 && o.h <= 4320 && !m.has(o.h)) m.set(o.h, new URL(o.url, API).href); });
+  return [...m].map(([h, url]) => ({ h, url })).sort((a, b) => b.h - a.h);
+}
+
+async function setupLadder(v, vid, box, btn, onFail) {
+  if (typeof v.id !== "string") return;
+  let ladder;
+  try {
+    const r = await fetch("/api/videos?path=video/" + encodeURIComponent(v.id));
+    if (!r.ok) return;
+    ladder = findLadder(await r.json());
+  } catch (e) { return; }
+  if (!box.isConnected) return;
+  if (ladder.length === 1 && /\.m3u8(\?|$)/i.test(ladder[0].url)) { hlsStart(ladder[0].url, vid, box, btn, onFail); return; }
+  if (ladder.length < 2) return;
+  mp4Abr(vid, box, btn, ladder);
+}
+
+// Plain video files: pick a starting quality from the connection, drop a step when playback stalls, climb back when it's stable.
+function mp4Abr(vid, box, btn, ladder) {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  let mode = "auto", cur = -1, stalls = [], lastSwitch = 0, waitTimer;
+
+  const byNetwork = () => {
+    let target = 1080;
+    if (conn) {
+      const t = conn.effectiveType, dl = conn.downlink || 0;
+      if (conn.saveData || t === "slow-2g" || t === "2g") target = 240;
+      else if (t === "3g") target = 480;
+      else if (dl && dl < 2.5) target = 480;
+      else if (dl && dl < 5) target = 720;
+    }
+    const i = ladder.findIndex(l => l.h <= target);
+    return i < 0 ? ladder.length - 1 : i;
+  };
+  const label = () => { btn.textContent = mode === "auto" ? "Auto" + (cur >= 0 ? " " + ladder[cur].h + "p" : "") : ladder[mode].h + "p"; };
+  const switchTo = i => {
+    if (i === cur || i < 0 || i >= ladder.length) return;
+    const t = vid.currentTime, playing = !vid.paused;
+    cur = i; lastSwitch = Date.now(); label();
+    if (vid.src === ladder[i].url) return;
+    box.classList.add("wait");
+    vid.src = ladder[i].url;
+    vid.addEventListener("loadedmetadata", () => { try { vid.currentTime = t; } catch (e) {} if (playing) vid.play().catch(() => {}); }, { once: true });
+  };
+  const stalled = () => {
+    const now = Date.now(); stalls = stalls.filter(x => now - x < 30000); stalls.push(now);
+    if (mode === "auto" && cur < ladder.length - 1 && (stalls.length >= 2 || vid.readyState < 2)) { stalls = []; switchTo(cur + 1); }
+  };
+
+  vid.addEventListener("waiting", () => {
+    if (vid.seeking) return;
+    clearTimeout(waitTimer); waitTimer = setTimeout(() => { if (vid.readyState < 3 && !vid.paused && !vid.seeking) stalled(); }, 1500);
+  });
+  ["playing", "canplay"].forEach(e => vid.addEventListener(e, () => clearTimeout(waitTimer)));
+
+  const check = () => {
+    if (!box.isConnected) return;
+    if (mode !== "auto" || vid.paused || cur <= 0) return;
+    const b = vid.buffered, ahead = b.length ? b.end(b.length - 1) - vid.currentTime : 0;
+    const quiet = Date.now() - lastSwitch > 45000 && !stalls.length;
+    if (quiet && ahead > 25 && byNetwork() <= cur - 1) switchTo(cur - 1);
+  };
+  const iv = setInterval(check, 10000);
+  const onNet = () => { if (mode === "auto") { const i = byNetwork(); if (i > cur) switchTo(i); } };
+  if (conn && conn.addEventListener) conn.addEventListener("change", onNet);
+  box._cleanups.push(() => { clearInterval(iv); clearTimeout(waitTimer); if (conn && conn.removeEventListener) conn.removeEventListener("change", onNet); });
+
+  btn.hidden = false;
+  btn.onclick = () => {
+    const order = ["auto", ...ladder.map((_, i) => i)];
+    mode = order[(order.indexOf(mode) + 1) % order.length];
+    if (mode === "auto") { label(); switchTo(byNetwork()); } else switchTo(mode);
+    label();
+  };
+  switchTo(byNetwork());
+}
+
 function createPlayer(v) {
   const src = v.src;
-  const native = /\/stream\//.test(src) || /\.(mp4|webm|ogg)(\?|$)/i.test(src);
+  const native = /\/stream\//.test(src) || /\.(mp4|webm|ogg|m3u8)(\?|$)/i.test(src);
   if (!native) return makePlayer(src);
 
   const box = document.createElement("div"); box.className = "vp"; box.tabIndex = 0;
+  box._cleanups = []; box._destroy = () => box._cleanups.forEach(f => { try { f(); } catch (e) {} });
   box.innerHTML =
     '<video playsinline preload="metadata"></video><div class="tap"></div><div class="wm">Temesa UG</div>' +
     '<div class="big">' + PI.play + '</div><div class="spin"></div>' +
@@ -214,6 +365,7 @@ function createPlayer(v) {
       '<button class="bk" aria-label="Back 10 seconds">−10</button>' +
       '<button class="fw" aria-label="Forward 10 seconds">+10</button>' +
       '<span class="time">0:00 / 0:00</span><span class="sp"></span>' +
+      '<button class="qual" aria-label="Video quality" hidden>Auto</button>' +
       '<button class="spd" aria-label="Speed">1×</button>' +
       '<button class="mu" aria-label="Mute">' + PI.vol + '</button>' +
       '<button class="pip" aria-label="Picture in picture">PiP</button>' +
@@ -229,7 +381,11 @@ function createPlayer(v) {
   dl.style.cssText = "min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px";
   if (!document.pictureInPictureEnabled) $v(".pip").style.display = "none";
 
-  vid.src = src; vid.autoplay = true;
+  vid.autoplay = true;
+  const qual = $v(".qual");
+  const failNow = () => vid.dispatchEvent(new Event("error"));
+  if (/\.m3u8(\?|$)/i.test(src)) hlsStart(src, vid, box, qual, failNow);
+  else { vid.src = src; setupLadder(v, vid, box, qual, failNow); }
 
   // controls auto-hide
   let idle;
@@ -286,12 +442,17 @@ function createPlayer(v) {
   // If it can't be played natively, try it as an embedded page; if that is wrong too, the user can still download.
   vid.addEventListener("error", () => {
     if (box.dataset.fallback) { box.classList.add("failed"); return; }
+    if (!box.dataset.hlsTried) {
+      box.dataset.hlsTried = "1";
+      probeHls(src).then(ok => ok ? hlsStart(src, vid, box, qual, failNow) : failNow());
+      return;
+    }
     box.dataset.fallback = "1";
     const f = document.createElement("iframe"); f.src = src; f.allow = "autoplay; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "no-referrer";
     f.style.cssText = "width:100%;height:100%;border:0;display:block;background:#000";
     f.addEventListener("error", () => box.classList.add("failed"));
     vid.replaceWith(f); $v(".tap").style.display = "none"; $v(".ctl").querySelector(".seek").style.display = "none";
-    ["pp", "bk", "fw", "spd", "mu", "pip"].forEach(c => $v("." + c).style.display = "none"); time.style.display = "none";
+    ["pp", "bk", "fw", "qual", "spd", "mu", "pip"].forEach(c => $v("." + c).style.display = "none"); time.style.display = "none";
     box.classList.remove("idle"); box.classList.add("playing");
   });
 
@@ -447,7 +608,7 @@ function openVideo(v) {
   $("#dlg").showModal();
 }
 $("#close").onclick = () => $("#dlg").close();
-$("#dlg").addEventListener("close", () => $("#dp").innerHTML = "");
+$("#dlg").addEventListener("close", () => { const b = $("#dp").querySelector(".vp"); if (b && b._destroy) b._destroy(); $("#dp").innerHTML = ""; });
 $("#dlg").addEventListener("click", e => { if (e.target === $("#dlg")) $("#dlg").close(); });
 
 try { if (sessionStorage.getItem("wa_x") === "1") $("#wa").hidden = true; } catch(e){}
