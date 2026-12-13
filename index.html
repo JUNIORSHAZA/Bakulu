@@ -106,6 +106,8 @@ dialog .bar button{width:34px;height:34px;border-radius:50%;background:var(--car
 .vp .err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000;font-size:14px}
 .vp.failed .err{display:flex}
 
+.vp .wm{position:absolute;top:12px;right:14px;z-index:3;pointer-events:none;font:800 clamp(13px,2.4vw,22px)/1 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;letter-spacing:.4px;color:rgba(255,255,255,.6);text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.vp .wm::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:linear-gradient(135deg,#ff2e7e,#ff6a3d);margin-right:.4em}
 </style>
 </head>
 <body>
@@ -184,7 +186,7 @@ function createPlayer(v) {
 
   const box = document.createElement("div"); box.className = "vp"; box.tabIndex = 0;
   box.innerHTML =
-    '<video playsinline preload="metadata"></video><div class="tap"></div>' +
+    '<video playsinline preload="metadata"></video><div class="tap"></div><div class="wm">Tesama UG</div>' +
     '<div class="big">' + PI.play + '</div><div class="spin"></div>' +
     '<div class="skipmsg l">−10s</div><div class="skipmsg r">+10s</div>' +
     '<div class="err">This video can\'t be played here. Try the download button.</div>' +
