@@ -112,6 +112,7 @@ const ICON = {
   play:'<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'
 };
 
+const API = "https://movie-api.shacks.tech/api/adult";
 let items = [];
 try { if (localStorage.getItem("age_ok") === "1") $("#gate").classList.add("hidden"); } catch(e){}
 $("#yes").onclick = () => { try{localStorage.setItem("age_ok","1")}catch(e){}; $("#gate").classList.add("hidden"); };
@@ -119,14 +120,27 @@ $("#no").onclick = () => { location.href = "https://www.google.com"; };
 
 const pick = (o, keys) => { for (const k of keys) if (o && o[k]) return o[k]; };
 function normalise(raw) {
-  let list = Array.isArray(raw) ? raw : pick(raw, ["results","data","videos","items","movies"]) || [];
-  if (!Array.isArray(list)) list = Object.values(list);
+  // Collect video-like objects from any nested arrays (dashboards return several sections)
+  const found = [];
+  const walk = (n, d) => {
+    if (d > 4 || !n) return;
+    if (Array.isArray(n)) {
+      if (n.length && typeof n[0] === "object") n.forEach(x => (x && (x.title || x.name || x.url || x.video || x.embed)) ? found.push(x) : walk(x, d + 1));
+      return;
+    }
+    if (typeof n === "object") Object.values(n).forEach(v => walk(v, d + 1));
+  };
+  walk(raw, 0);
+  const seen = new Set();
+  let list = found.filter(o => { const k = o.id || o._id || o.slug || o.title || o.name; if (seen.has(k)) return false; seen.add(k); return true; });
   return list.map((o, i) => {
     const title = pick(o, ["title","name","original_title"]) || "Untitled";
+    const id = pick(o, ["id","_id","slug"]) || i;
+    const sid = typeof id === "string" ? encodeURIComponent(id) : "";
     return {
-      id: pick(o, ["id","_id","slug"]) || i, title,
-      thumb: pick(o, ["thumbnail","thumb","poster","poster_path","image","cover","preview"]) || "",
-      src: pick(o, ["url","video","video_url","stream","stream_url","embed","embed_url","link","src","file"]) || "",
+      id, title,
+      thumb: pick(o, ["thumbnail","thumb","poster","poster_path","image","cover","preview"]) || (sid ? `${API}/img/${sid}.jpg` : ""),
+      src: pick(o, ["url","video","video_url","stream","stream_url","embed","embed_url","link","src","file"]) || (sid ? `${API}/stream/${sid}` : ""),
       user: (pick(o, ["channel","studio","author","uploader","user"]) || title).toString().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,20) || "user",
       likes: 100 + ((i * 7919) % 9000), liked:false, saved:false
     };
@@ -135,6 +149,11 @@ function normalise(raw) {
 
 function makePlayer(src, cls) {
   let el;
+  if (/\/stream\//.test(src)) {
+    el = document.createElement("video"); el.controls = true; el.autoplay = true; el.playsInline = true; el.src = src; el.className = "player";
+    el.onerror = () => { const f = document.createElement("iframe"); f.src = src; f.allow = "autoplay; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "no-referrer"; f.className = "player"; el.replaceWith(f); };
+    return el;
+  }
   const native = /\.(mp4|webm|ogg)(\?|$)/i.test(src) || (/\.m3u8(\?|$)/i.test(src) && document.createElement("video").canPlayType("application/vnd.apple.mpegurl"));
   if (native) { el = document.createElement("video"); el.controls = true; el.autoplay = true; el.playsInline = true; el.src = src; }
   else { el = document.createElement("iframe"); el.src = src; el.allow = "autoplay; fullscreen"; el.allowFullscreen = true; el.referrerPolicy = "no-referrer"; }
@@ -168,7 +187,7 @@ $("#dlg").addEventListener("close", () => $("#dp").innerHTML = "");
 
 function renderFeed() {
   const f = $("#q").value.trim().toLowerCase();
-  const list = items.filter(v => v.title.toLowerCase().includes(f));
+  const list = items;
   $("#status").textContent = list.length ? "" : "No posts found.";
   const feed = $("#feed"); feed.innerHTML = "";
   list.forEach(v => feed.append(post(v)));
@@ -227,14 +246,18 @@ function post(v) {
 async function load() {
   $("#status").textContent = "Loading…";
   try {
-    const r = await fetch("/api/videos");
+    const q = $("#q").value.trim();
+    const p = new URLSearchParams({ path: q ? "search" : "category/trending", page: 1 });
+    if (q) p.set("q", q);
+    const r = await fetch("/api/videos?" + p);
     if (!r.ok) throw new Error("API returned " + r.status);
     items = normalise(await r.json());
     renderStories(items); renderFeed();
   } catch (e) { $("#status").textContent = "Couldn't load posts: " + e.message; }
 }
-$("#q").addEventListener("input", renderFeed);
-$("#refresh").onclick = load;
+let qt; 
+$("#q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(load, 500); });
+$("#refresh").onclick = () => load();
 $("#home").onclick = () => scrollTo({top:0,behavior:"smooth"});
 load();
 </script>
