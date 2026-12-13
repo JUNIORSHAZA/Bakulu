@@ -54,7 +54,7 @@ svg{display:block}
 .msg{text-align:center;color:var(--mut);padding:40px 16px}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;height:calc(50px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:10}
 .tabs button{padding:10px 20px}
-dialog{border:0;padding:0;background:#000;width:min(420px,100vw);height:min(760px,100dvh);max-height:100dvh;border-radius:12px;overflow:hidden;color:#fff}
+dialog{border:0;padding:0;background:#000;width:min(960px,100vw);max-height:100dvh;border-radius:12px;overflow:hidden;color:#fff}
 dialog::backdrop{background:rgba(0,0,0,.85)}
 dialog .bar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(#000a,transparent);z-index:2}
 dialog .bar b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -66,6 +66,37 @@ dialog .player{width:100%;height:100%;border:0;display:block}
 .btn{background:var(--blue);color:#000;border-radius:8px;padding:8px 16px;font-weight:600;width:100%;margin-bottom:8px}
 .btn.alt{background:none;color:var(--fg);border:1px solid var(--line)}
 .hidden{display:none!important}
+
+.vp{position:relative;width:100%;height:100%;background:#000;color:#fff;overflow:hidden;outline:0;user-select:none;-webkit-user-select:none}
+.vp video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vp .tap{position:absolute;inset:0}
+.vp .big{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s}
+.vp.playing .big{opacity:0}
+.vp .spin{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border:4px solid rgba(255,255,255,.25);border-top-color:var(--blue);border-radius:50%;animation:sp .8s linear infinite;display:none;pointer-events:none}
+.vp.wait .spin{display:block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.vp .skipmsg{position:absolute;top:50%;margin-top:-20px;padding:8px 14px;border-radius:20px;background:rgba(0,0,0,.6);font-weight:600;opacity:0;pointer-events:none}
+.vp .skipmsg.l{left:12%}.vp .skipmsg.r{right:12%}
+.vp .skipmsg.go{animation:fade .6s ease-out}
+@keyframes fade{0%{opacity:1}100%{opacity:0}}
+.vp .ctl{position:absolute;left:0;right:0;bottom:0;padding:24px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.85));transition:opacity .25s}
+.vp.playing.idle .ctl{opacity:0;pointer-events:none}
+.vp.playing.idle{cursor:none}
+.vp .seek{width:100%;height:18px;margin:0 0 2px;-webkit-appearance:none;appearance:none;background:none;cursor:pointer;display:block}
+.vp .seek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--blue) var(--p,0%),rgba(255,255,255,.55) var(--p,0%) var(--b,0%),rgba(255,255,255,.2) var(--b,0%))}
+.vp .seek::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--blue) var(--p,0%),rgba(255,255,255,.55) var(--p,0%) var(--b,0%),rgba(255,255,255,.2) var(--b,0%))}
+.vp .seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--blue);margin-top:-5px}
+.vp .seek::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--blue)}
+.vp .row{display:flex;align-items:center;gap:2px}
+.vp .row .sp{flex:1}
+.vp .row button{min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border-radius:8px;color:#fff}
+.vp .row button:active{background:rgba(255,255,255,.18)}
+.vp .row button:focus-visible{outline:2px solid var(--blue)}
+.vp .time{font-size:12px;font-variant-numeric:tabular-nums;padding:0 8px;white-space:nowrap}
+.vp .dl{color:var(--blue)!important}
+.vp .err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000;font-size:14px}
+.vp.failed .err{display:flex}
+.acts a.dlb{display:block;color:inherit}
 </style>
 </head>
 <body>
@@ -98,7 +129,7 @@ dialog .player{width:100%;height:100%;border:0;display:block}
 
 <dialog id="dlg">
   <div class="bar"><b id="dt"></b><button id="close" aria-label="Close"><svg width="26" height="26" viewBox="0 0 24 24" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
-  <div id="dp" style="width:100%;height:100%"></div>
+  <div id="dp" style="width:100%;aspect-ratio:16/9;max-height:100dvh"></div>
 </dialog>
 
 <template id="heartSvg"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-8-5.3-8-11.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8 3.8C20 15.7 12 21 12 21z"/></svg></template>
@@ -161,6 +192,133 @@ function makePlayer(src, cls) {
   el.className = "player"; return el;
 }
 
+function dlUrl(v) { return typeof v.id === "string" ? `${API}/dl/${encodeURIComponent(v.id)}` : v.src; }
+function fmt(t) {
+  if (!isFinite(t) || t < 0) t = 0;
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = String(Math.floor(t % 60)).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+const PI = {
+  play: '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+  vol: '<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 4V5L7 9H3zM16 8a5 5 0 0 1 0 8" stroke="#fff" stroke-width="2" fill="none"/></svg>',
+  mute: '<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9l5 6M21 9l-5 6" stroke="#fff" stroke-width="2"/></svg>',
+  dl: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>',
+  fs: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+};
+
+function createPlayer(v) {
+  const src = v.src;
+  const native = /\/stream\//.test(src) || /\.(mp4|webm|ogg)(\?|$)/i.test(src);
+  if (!native) return makePlayer(src);
+
+  const box = document.createElement("div"); box.className = "vp"; box.tabIndex = 0;
+  box.innerHTML =
+    '<video playsinline preload="metadata"></video><div class="tap"></div>' +
+    '<div class="big">' + PI.play + '</div><div class="spin"></div>' +
+    '<div class="skipmsg l">−10s</div><div class="skipmsg r">+10s</div>' +
+    '<div class="err">This video can\'t be played here. Try the download button.</div>' +
+    '<div class="ctl"><input class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">' +
+    '<div class="row">' +
+      '<button class="pp" aria-label="Play">' + PI.play + '</button>' +
+      '<button class="bk" aria-label="Back 10 seconds">−10</button>' +
+      '<button class="fw" aria-label="Forward 10 seconds">+10</button>' +
+      '<span class="time">0:00 / 0:00</span><span class="sp"></span>' +
+      '<button class="spd" aria-label="Speed">1×</button>' +
+      '<button class="mu" aria-label="Mute">' + PI.vol + '</button>' +
+      '<button class="pip" aria-label="Picture in picture">PiP</button>' +
+      '<a class="dl" aria-label="Download" target="_blank" rel="noopener"></a>' +
+      '<button class="fs" aria-label="Fullscreen">' + PI.fs + '</button>' +
+    '</div></div>';
+
+  const $v = q => box.querySelector(q);
+  const vid = $v("video"), seek = $v(".seek"), pp = $v(".pp"), time = $v(".time"), mu = $v(".mu");
+  const dl = $v(".dl");
+  // make the download link look like the other buttons
+  dl.className = "dl"; dl.innerHTML = PI.dl; dl.href = dlUrl(v); dl.setAttribute("download", (v.title || "video").replace(/[^\w\- ]+/g, "") + ".mp4");
+  dl.style.cssText = "min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px";
+  if (!document.pictureInPictureEnabled) $v(".pip").style.display = "none";
+
+  vid.src = src; vid.autoplay = true;
+
+  // controls auto-hide
+  let idle;
+  const wake = () => { box.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => box.classList.add("idle"), 2800); };
+  ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(e => box.addEventListener(e, wake, { passive: true }));
+
+  const toggle = () => vid.paused ? vid.play().catch(() => {}) : vid.pause();
+  const skip = d => { vid.currentTime = Math.max(0, Math.min(vid.duration || 1e9, vid.currentTime + d)); const m = $v(d < 0 ? ".skipmsg.l" : ".skipmsg.r"); m.classList.remove("go"); void m.offsetWidth; m.classList.add("go"); };
+  const fsToggle = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
+    else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+  };
+
+  pp.onclick = toggle;
+  $v(".bk").onclick = () => skip(-10);
+  $v(".fw").onclick = () => skip(10);
+  $v(".fs").onclick = fsToggle;
+  $v(".pip").onclick = async () => { try { document.pictureInPictureElement ? await document.exitPictureInPicture() : await vid.requestPictureInPicture(); } catch (e) {} };
+  mu.onclick = () => { vid.muted = !vid.muted; };
+  const speeds = [1, 1.25, 1.5, 2, 0.5, 0.75]; let si = 0;
+  $v(".spd").onclick = () => { si = (si + 1) % speeds.length; vid.playbackRate = speeds[si]; $v(".spd").textContent = speeds[si] + "×"; };
+
+  // tap = play/pause, double tap left/right = seek, double tap centre = fullscreen
+  let tt = null;
+  $v(".tap").onclick = e => {
+    if (tt) {
+      clearTimeout(tt); tt = null;
+      const x = (e.clientX - box.getBoundingClientRect().left) / box.clientWidth;
+      if (x < 0.35) skip(-10); else if (x > 0.65) skip(10); else fsToggle();
+      return;
+    }
+    tt = setTimeout(() => { tt = null; toggle(); }, 250);
+  };
+
+  let dragging = false;
+  seek.addEventListener("input", () => { dragging = true; if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; });
+  seek.addEventListener("change", () => { dragging = false; });
+
+  const paint = () => {
+    const d = vid.duration || 0, c = vid.currentTime || 0;
+    if (!dragging && d) seek.value = c / d * 1000;
+    seek.style.setProperty("--p", d ? (c / d * 100) + "%" : "0%");
+    const b = vid.buffered; seek.style.setProperty("--b", d && b.length ? (b.end(b.length - 1) / d * 100) + "%" : "0%");
+    time.textContent = fmt(c) + " / " + fmt(d);
+  };
+  ["timeupdate", "progress", "loadedmetadata", "durationchange"].forEach(e => vid.addEventListener(e, paint));
+  vid.addEventListener("play", () => { box.classList.add("playing"); pp.innerHTML = PI.pause; pp.setAttribute("aria-label", "Pause"); wake(); });
+  vid.addEventListener("pause", () => { box.classList.remove("playing", "idle"); pp.innerHTML = PI.play; pp.setAttribute("aria-label", "Play"); });
+  vid.addEventListener("waiting", () => box.classList.add("wait"));
+  ["playing", "canplay", "seeked"].forEach(e => vid.addEventListener(e, () => box.classList.remove("wait")));
+  vid.addEventListener("volumechange", () => { mu.innerHTML = vid.muted || vid.volume === 0 ? PI.mute : PI.vol; });
+  vid.addEventListener("ended", () => { box.classList.remove("playing", "idle"); });
+  // If it can't be played natively, try it as an embedded page; if that is wrong too, the user can still download.
+  vid.addEventListener("error", () => {
+    if (box.dataset.fallback) { box.classList.add("failed"); return; }
+    box.dataset.fallback = "1";
+    const f = document.createElement("iframe"); f.src = src; f.allow = "autoplay; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "no-referrer";
+    f.style.cssText = "width:100%;height:100%;border:0;display:block;background:#000";
+    f.addEventListener("error", () => box.classList.add("failed"));
+    vid.replaceWith(f); $v(".tap").style.display = "none"; $v(".ctl").querySelector(".seek").style.display = "none";
+    ["pp", "bk", "fw", "spd", "mu", "pip"].forEach(c => $v("." + c).style.display = "none"); time.style.display = "none";
+    box.classList.remove("idle"); box.classList.add("playing");
+  });
+
+  box.addEventListener("keydown", e => {
+    const k = e.key;
+    if (k === " " || k === "k") { e.preventDefault(); toggle(); }
+    else if (k === "ArrowLeft") { e.preventDefault(); skip(-5); }
+    else if (k === "ArrowRight") { e.preventDefault(); skip(5); }
+    else if (k === "ArrowUp") { e.preventDefault(); vid.volume = Math.min(1, vid.volume + .1); }
+    else if (k === "ArrowDown") { e.preventDefault(); vid.volume = Math.max(0, vid.volume - .1); }
+    else if (k === "m") mu.onclick();
+    else if (k === "f") fsToggle();
+  });
+  wake(); setTimeout(() => box.focus({ preventScroll: true }), 0);
+  return box;
+}
+
 function img(src, cls) {
   const i = document.createElement("img"); if (cls) i.className = cls;
   i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; if (src) i.src = src; return i;
@@ -180,7 +338,7 @@ function renderStories(list) {
 function openStory(v) {
   if (!v.src) return;
   $("#dt").textContent = v.title;
-  const p = $("#dp"); p.innerHTML = ""; p.append(makePlayer(v.src));
+  const p = $("#dp"); p.innerHTML = ""; p.append(createPlayer(v));
   $("#dlg").showModal();
 }
 $("#close").onclick = () => $("#dlg").close();
@@ -213,8 +371,9 @@ function post(v) {
   const like = document.createElement("button"); like.className = "like"; like.setAttribute("aria-label","Like"); like.innerHTML = ICON.heart;
   const com = document.createElement("button"); com.setAttribute("aria-label","Comment"); com.innerHTML = ICON.comment;
   const sh = document.createElement("button"); sh.setAttribute("aria-label","Share"); sh.innerHTML = ICON.share;
+  const dlb = document.createElement("a"); dlb.className = "dlb"; dlb.setAttribute("aria-label","Download"); dlb.innerHTML = PI.dl; dlb.href = dlUrl(v); dlb.target = "_blank"; dlb.rel = "noopener"; dlb.setAttribute("download", "");
   const sv = document.createElement("button"); sv.className = "save r"; sv.setAttribute("aria-label","Save"); sv.innerHTML = ICON.save;
-  acts.append(like, com, sh, sv);
+  acts.append(like, com, sh, dlb, sv);
 
   const meta = document.createElement("div"); meta.className = "meta";
   const lk = document.createElement("p"); lk.style.fontWeight = "600";
@@ -236,7 +395,7 @@ function post(v) {
       timer = null;
       if (!v.src) return;
       media.innerHTML = ""; media.style.cursor = "default"; media.onclick = null;
-      media.append(makePlayer(v.src));
+      media.append(createPlayer(v));
     }, 260);
   };
 
