@@ -26,6 +26,7 @@ ESPN_LEAGUES = [
     "uefa.europa",
 ]
 
+
 _scoreboard_cache: List[Dict[str, Any]] = []
 _scoreboard_cache_time: float = 0.0
 _summary_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
